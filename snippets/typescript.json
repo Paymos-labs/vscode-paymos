@@ -1,0 +1,100 @@
+{
+  "Paymos: Initialize Client": {
+    "prefix": "paymos-init",
+    "body": [
+      "import { Paymos } from \"@paymos/sdk\";",
+      "",
+      "// Use a Payment key (pk_test_* / pk_live_*) for invoices, refunds, and payment channels,",
+      "// or a Payout key (rk_test_* / rk_live_*) for withdrawals and balances.",
+      "const paymos = new Paymos({",
+      "  apiKey: process.env.${1:PAYMOS_API_KEY}!,",
+      "  apiSecret: process.env.${2:PAYMOS_API_SECRET}!,",
+      "});"
+    ],
+    "description": "Initialize the official @paymos/sdk client (TypeScript/JavaScript)"
+  },
+  "Paymos: Create Invoice": {
+    "prefix": "paymos-invoice",
+    "body": [
+      "import { externalOrderId } from \"@paymos/sdk\";",
+      "",
+      "// Persist the idempotency key before the first call and reuse it on retries.",
+      "const orderId = externalOrderId(\"${1:order}\");",
+      "",
+      "const invoice = await paymos.invoices.create({",
+      "  projectId: \"${2:prj_xxxxxxxxxxxx}\",",
+      "  amount: \"${3:49.95}\",",
+      "  currency: \"${4:USD}\",",
+      "  externalOrderId: orderId,",
+      "});",
+      "",
+      "console.log(invoice.invoiceId, invoice.paymentUrl);"
+    ],
+    "description": "Create a hosted Paymos invoice using decimal string amount and idempotent externalOrderId (requires Payment key pk_*)"
+  },
+  "Paymos: Verify Webhook (X-Webhook-Signature)": {
+    "prefix": "paymos-webhook",
+    "body": [
+      "import { WebhookVerifier } from \"@paymos/sdk\";",
+      "",
+      "const verifier = new WebhookVerifier(process.env.${1:PAYMOS_WEBHOOK_SECRET}!);",
+      "const signatureHeader = request.headers.get(\"X-Webhook-Signature\") ?? \"\";",
+      "",
+      "// Always verify the exact raw request body before parsing JSON.",
+      "const event = verifier.constructEvent(signatureHeader, rawBody);",
+      "",
+      "switch (event.eventType) {",
+      "  case \"invoice.paid\":",
+      "  case \"invoice.paid_over\":",
+      "    ${2:// Fulfil the order keyed by business identity in a DB transaction.}",
+      "    break;",
+      "}"
+    ],
+    "description": "Verify a Paymos X-Webhook-Signature webhook with @paymos/sdk"
+  },
+  "Paymos: Payment Channel & Deposit Feed": {
+    "prefix": "paymos-channel",
+    "body": [
+      "// Idempotent per (projectId, externalId): safe to call on every checkout.",
+      "const channel = await paymos.paymentChannels.create({",
+      "  projectId: \"${1:prj_xxxxxxxxxxxx}\",",
+      "  externalId: \"${2:customer_42}\",",
+      "});",
+      "",
+      "for (const rail of channel.networks) {",
+      "  if (!rail.address) continue; // Provisioning in progress",
+      "  console.log(rail.network, rail.address);",
+      "}",
+      "",
+      "const feed = await paymos.paymentChannelDeposits.read({",
+      "  cursor: ${3:savedCursor},",
+      "  limit: ${4:100},",
+      "});",
+      "// Persist feed.nextCursor on every poll (never empty, even on quiet pages).",
+      "$0"
+    ],
+    "description": "Create a static per-customer Payment Channel and poll its confirmed-deposit feed (requires Payment key pk_*)"
+  },
+  "Paymos: Create Withdrawal & Read Balances": {
+    "prefix": "paymos-withdrawal",
+    "body": [
+      "import { externalOrderId } from \"@paymos/sdk\";",
+      "",
+      "// Withdrawals and balances require a Payout key (rk_test_* / rk_live_*).",
+      "// Live API payouts require an IP allowlist on the Payout key while the optional address whitelist is off.",
+      "const payoutId = externalOrderId(\"${1:payout}\");",
+      "",
+      "const balances = await payoutClient.balances.get();",
+      "const withdrawal = await payoutClient.withdrawals.create({",
+      "  destinationAddress: \"${2:T...destination...address}\",",
+      "  network: \"${3:TRC20}\",",
+      "  currency: \"${4:USDT}\",",
+      "  amount: \"${5:50.00}\",",
+      "  externalOrderId: payoutId,",
+      "});",
+      "",
+      "console.log(balances, withdrawal.withdrawalId);"
+    ],
+    "description": "Read balances and create a Paymos withdrawal using a Payout key (rk_*)"
+  }
+}

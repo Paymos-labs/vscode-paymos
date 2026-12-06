@@ -1,0 +1,100 @@
+{
+  "Paymos: Initialize Client (Rust)": {
+    "prefix": "paymos-init",
+    "body": [
+      "use paymos::PaymosClient;",
+      "",
+      "// Use a Payment key (pk_test_* / pk_live_*) for invoices, refunds, and payment channels,",
+      "// or a Payout key (rk_test_* / rk_live_*) for withdrawals and balances.",
+      "let paymos = PaymosClient::new(",
+      "    std::env::var(\"${1:PAYMOS_API_KEY}\").expect(\"PAYMOS_API_KEY is required\"),",
+      "    std::env::var(\"${2:PAYMOS_API_SECRET}\").expect(\"PAYMOS_API_SECRET is required\"),",
+      ")?;"
+    ],
+    "description": "Initialize the official Paymos Rust SDK client (cargo add paymos)"
+  },
+  "Paymos: Create Invoice (Rust)": {
+    "prefix": "paymos-invoice",
+    "body": [
+      "use paymos::CreateInvoiceRequest;",
+      "",
+      "let invoice = paymos",
+      "    .invoices()",
+      "    .create(&CreateInvoiceRequest {",
+      "        project_id: \"${1:prj_xxxxxxxxxxxx}\".to_owned(),",
+      "        amount: \"${2:49.95}\".to_owned(),",
+      "        currency: \"${3:USD}\".to_owned(),",
+      "        external_order_id: \"${4:order_123}\".to_owned(),",
+      "        network: None,",
+      "        customer_fee_percent: None,",
+      "        client_id: None,",
+      "        products: None,",
+      "    })",
+      "    .await?;",
+      "",
+      "println!(\"{}\", invoice.payment_url);"
+    ],
+    "description": "Create a hosted Paymos invoice with the Paymos Rust SDK v2 (requires Payment key pk_*)"
+  },
+  "Paymos: Verify Webhook (Rust)": {
+    "prefix": "paymos-webhook",
+    "body": [
+      "use paymos::{Invoice, WebhookEvent, WebhookVerifier};",
+      "",
+      "let verifier = WebhookVerifier::new(",
+      "    std::env::var(\"${1:PAYMOS_WEBHOOK_SECRET}\").expect(\"PAYMOS_WEBHOOK_SECRET is required\"),",
+      ")?;",
+      "",
+      "// Read the canonical X-Webhook-Signature header and pass the exact raw request bytes.",
+      "let event: WebhookEvent<Invoice> = verifier.construct_event(signature_header, raw_body)?;",
+      "println!(\"{} {}\", event.event_id, event.event_type);"
+    ],
+    "description": "Verify a Paymos X-Webhook-Signature webhook with the Paymos Rust SDK"
+  },
+  "Paymos: Payment Channel & Deposit Feed (Rust)": {
+    "prefix": "paymos-channel",
+    "body": [
+      "use paymos::{CreatePaymentChannelRequest, PaymentChannelDepositFeedParams};",
+      "",
+      "let channel = paymos",
+      "    .payment_channels()",
+      "    .create(&CreatePaymentChannelRequest {",
+      "        project_id: \"${1:prj_xxxxxxxxxxxx}\".to_owned(),",
+      "        external_id: \"${2:customer_42}\".to_owned(),",
+      "    })",
+      "    .await?;",
+      "",
+      "let feed = paymos",
+      "    .payment_channel_deposits()",
+      "    .read(&PaymentChannelDepositFeedParams {",
+      "        cursor: ${3:saved_cursor},",
+      "        limit: Some(${4:100}),",
+      "        ..PaymentChannelDepositFeedParams::default()",
+      "    })",
+      "    .await?;",
+      "// Persist feed.next_cursor on every poll."
+    ],
+    "description": "Create a static per-customer Payment Channel and poll its confirmed-deposit feed (requires Payment key pk_*)"
+  },
+  "Paymos: Create Withdrawal & Read Balances (Rust)": {
+    "prefix": "paymos-withdrawal",
+    "body": [
+      "use paymos::CreateWithdrawalRequest;",
+      "",
+      "// Withdrawals and balances require a Payout key (rk_test_* / rk_live_*).",
+      "let balances = payout_client.balances().get().await?;",
+      "let withdrawal = payout_client",
+      "    .withdrawals()",
+      "    .create(&CreateWithdrawalRequest {",
+      "        destination_address: \"${1:T...destination...address}\".to_owned(),",
+      "        network: \"${2:TRC20}\".to_owned(),",
+      "        currency: \"${3:USDT}\".to_owned(),",
+      "        amount: \"${4:50.00}\".to_owned(),",
+      "        external_order_id: \"${5:payout_001}\".to_owned(),",
+      "    })",
+      "    .await?;",
+      "println!(\"{:?} {}\", balances, withdrawal.withdrawal_id);"
+    ],
+    "description": "Read balances and create a Paymos withdrawal using a Payout key (rk_*)"
+  }
+}

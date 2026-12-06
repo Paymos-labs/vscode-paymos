@@ -1,0 +1,100 @@
+{
+  "Paymos: Initialize Client (Go)": {
+    "prefix": "paymos-init",
+    "body": [
+      "import (",
+      "\t\"os\"",
+      "\tpaymos \"github.com/Paymos-labs/go-sdk/v2\"",
+      ")",
+      "",
+      "// Use a Payment key (pk_test_* / pk_live_*) for invoices, refunds, and payment channels,",
+      "// or a Payout key (rk_test_* / rk_live_*) for withdrawals and balances.",
+      "client, err := paymos.NewClient(",
+      "\tos.Getenv(\"${1:PAYMOS_API_KEY}\"),",
+      "\tos.Getenv(\"${2:PAYMOS_API_SECRET}\"),",
+      ")",
+      "if err != nil {",
+      "\treturn err",
+      "}"
+    ],
+    "description": "Initialize the official Paymos Go SDK client (github.com/Paymos-labs/go-sdk/v2)"
+  },
+  "Paymos: Create Invoice (Go)": {
+    "prefix": "paymos-invoice",
+    "body": [
+      "invoice, err := client.Invoices.Create(ctx, paymos.CreateInvoiceParams{",
+      "\tProjectID:       \"${1:prj_xxxxxxxxxxxx}\",",
+      "\tAmount:          \"${2:49.95}\",",
+      "\tCurrency:        \"${3:USD}\",",
+      "\tExternalOrderID: \"${4:order_123}\",",
+      "})",
+      "if err != nil {",
+      "\treturn err",
+      "}",
+      "fmt.Println(invoice.InvoiceID, invoice.PaymentURL)"
+    ],
+    "description": "Create a hosted Paymos invoice with the Paymos Go SDK (requires Payment key pk_*)"
+  },
+  "Paymos: Verify Webhook (Go)": {
+    "prefix": "paymos-webhook",
+    "body": [
+      "verifier, err := paymos.NewWebhookVerifier(os.Getenv(\"${1:PAYMOS_WEBHOOK_SECRET}\"), 5*time.Minute)",
+      "if err != nil {",
+      "\treturn err",
+      "}",
+      "",
+      "signatureHeader := r.Header.Get(\"X-Webhook-Signature\")",
+      "var event paymos.WebhookEvent[paymos.Invoice]",
+      "if err := verifier.ConstructEvent(signatureHeader, rawBody, time.Now(), &event); err != nil {",
+      "\thttp.Error(w, \"invalid signature\", http.StatusUnauthorized)",
+      "\treturn",
+      "}",
+      "${2:// Handle event.EventType and event.Data}"
+    ],
+    "description": "Verify a Paymos X-Webhook-Signature webhook with the Paymos Go SDK"
+  },
+  "Paymos: Payment Channel & Deposit Feed (Go)": {
+    "prefix": "paymos-channel",
+    "body": [
+      "channel, err := client.PaymentChannels.Create(ctx, paymos.CreatePaymentChannelParams{",
+      "\tProjectID:  \"${1:prj_xxxxxxxxxxxx}\",",
+      "\tExternalID: \"${2:customer_42}\",",
+      "})",
+      "if err != nil {",
+      "\treturn err",
+      "}",
+      "",
+      "feed, err := client.PaymentChannelDeposits.Read(ctx, paymos.PaymentChannelDepositFeedParams{",
+      "\tCursor: ${3:savedCursor},",
+      "\tLimit:  ${4:100},",
+      "})",
+      "if err != nil {",
+      "\treturn err",
+      "}",
+      "saveCursor(feed.NextCursor)"
+    ],
+    "description": "Create a static per-customer Payment Channel and poll its confirmed-deposit feed (requires Payment key pk_*)"
+  },
+  "Paymos: Create Withdrawal & Read Balances (Go)": {
+    "prefix": "paymos-withdrawal",
+    "body": [
+      "// Withdrawals and balances require a Payout key (rk_test_* / rk_live_*).",
+      "balances, err := payoutClient.Balances.Get(ctx)",
+      "if err != nil {",
+      "\treturn err",
+      "}",
+      "withdrawal, err := payoutClient.Withdrawals.Create(ctx, paymos.CreateWithdrawalParams{",
+      "\tDestinationAddress: \"${1:T...destination...address}\",",
+      "\tNetwork:            \"${2:TRC20}\",",
+      "\tCurrency:           \"${3:USDT}\",",
+      "\tAmount:             \"${4:50.00}\",",
+      "\tExternalOrderID:    \"${5:payout_001}\",",
+      "})",
+      "if err != nil {",
+      "\treturn err",
+      "}",
+      "fmt.Println(balances, withdrawal.WithdrawalID)"
+    ],
+    "description": "Read balances and create a Paymos withdrawal using a Payout key (rk_*)"
+  }
+}

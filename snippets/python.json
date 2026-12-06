@@ -1,0 +1,84 @@
+{
+  "Paymos: Initialize Client (Python)": {
+    "prefix": "paymos-init",
+    "body": [
+      "import os",
+      "from paymos import Paymos",
+      "",
+      "# Use a Payment key (pk_test_* / pk_live_*) for invoices, refunds, and payment channels,",
+      "# or a Payout key (rk_test_* / rk_live_*) for withdrawals and balances.",
+      "paymos = Paymos(",
+      "    api_key=os.environ[\"${1:PAYMOS_API_KEY}\"],",
+      "    api_secret=os.environ[\"${2:PAYMOS_API_SECRET}\"],",
+      ")"
+    ],
+    "description": "Initialize the official paymos-sdk Python client"
+  },
+  "Paymos: Create Invoice (Python)": {
+    "prefix": "paymos-invoice",
+    "body": [
+      "# Use decimal strings for money and persist external_order_id before retrying.",
+      "invoice = paymos.invoices.create(",
+      "    project_id=\"${1:prj_xxxxxxxxxxxx}\",",
+      "    amount=\"${2:49.95}\",",
+      "    currency=\"${3:USD}\",",
+      "    external_order_id=\"${4:order_123}\",",
+      ")",
+      "print(invoice[\"invoice_id\"], invoice[\"payment_url\"])"
+    ],
+    "description": "Create a hosted Paymos invoice with paymos-sdk (requires Payment key pk_*)"
+  },
+  "Paymos: Verify Webhook (Python)": {
+    "prefix": "paymos-webhook",
+    "body": [
+      "import os",
+      "from paymos import WebhookVerifier",
+      "",
+      "verifier = WebhookVerifier(os.environ[\"${1:PAYMOS_WEBHOOK_SECRET}\"])",
+      "# Pass the canonical X-Webhook-Signature header and exact raw request bytes.",
+      "event = verifier.construct_event(",
+      "    request.headers[\"X-Webhook-Signature\"],",
+      "    raw_body,",
+      ")",
+      "",
+      "if event[\"event_type\"] in {\"invoice.paid\", \"invoice.paid_over\"}:",
+      "    ${2:# Fulfil the order inside a database transaction keyed by order/invoice ID.}",
+      "    pass"
+    ],
+    "description": "Verify a Paymos X-Webhook-Signature webhook with paymos-sdk"
+  },
+  "Paymos: Payment Channel & Deposit Feed (Python)": {
+    "prefix": "paymos-channel",
+    "body": [
+      "channel = paymos.payment_channels.create(",
+      "    project_id=\"${1:prj_xxxxxxxxxxxx}\",",
+      "    external_id=\"${2:customer_42}\",",
+      ")",
+      "for rail in channel[\"networks\"]:",
+      "    if rail.get(\"address\"):",
+      "        print(rail[\"network\"], rail[\"address\"])",
+      "",
+      "feed = paymos.payment_channel_deposits.read(cursor=${3:saved_cursor}, limit=${4:100})",
+      "for deposit in feed[\"items\"]:",
+      "    ${5:credit_deposit(deposit)}",
+      "save_cursor(feed[\"next_cursor\"])"
+    ],
+    "description": "Create a static per-customer Payment Channel and poll its confirmed-deposit feed (requires Payment key pk_*)"
+  },
+  "Paymos: Create Withdrawal & Read Balances (Python)": {
+    "prefix": "paymos-withdrawal",
+    "body": [
+      "# Withdrawals and balances require a Payout key (rk_test_* / rk_live_*).",
+      "balances = payout_client.balances.get()",
+      "withdrawal = payout_client.withdrawals.create(",
+      "    destination_address=\"${1:T...destination...address}\",",
+      "    network=\"${2:TRC20}\",",
+      "    currency=\"${3:USDT}\",",
+      "    amount=\"${4:50.00}\",",
+      "    external_order_id=\"${5:payout_001}\",",
+      ")",
+      "print(balances, withdrawal[\"withdrawal_id\"])"
+    ],
+    "description": "Read balances and create a Paymos withdrawal using a Payout key (rk_*)"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "Paymos: Initialize Client (PHP)": {
+    "prefix": "paymos-init",
+    "body": [
+      "use Paymos\\\\Client;",
+      "use Paymos\\\\ClientConfig;",
+      "",
+      "// Use a Payment key (pk_test_* / pk_live_*) for invoices, refunds, and payment channels,",
+      "// or a Payout key (rk_test_* / rk_live_*) for withdrawals and balances.",
+      "\\$client = new Client(new ClientConfig(",
+      "    getenv('${1:PAYMOS_API_KEY}'),",
+      "    getenv('${2:PAYMOS_API_SECRET}')",
+      "));"
+    ],
+    "description": "Initialize the official paymos/php-sdk client"
+  },
+  "Paymos: Create Invoice (PHP)": {
+    "prefix": "paymos-invoice",
+    "body": [
+      "use Paymos\\\\IdempotencyKey;",
+      "",
+      "\\$orderId = IdempotencyKey::externalOrderId('${1:order}');",
+      "\\$invoice = \\$client->invoices()->create(array(",
+      "    'project_id'        => '${2:prj_xxxxxxxxxxxx}',",
+      "    'amount'            => '${3:49.95}',",
+      "    'currency'          => '${4:USD}',",
+      "    'external_order_id' => \\$orderId,",
+      "));",
+      "",
+      "echo \\$invoice['payment_url'];"
+    ],
+    "description": "Create a hosted Paymos invoice with paymos/php-sdk (requires Payment key pk_*)"
+  },
+  "Paymos: Verify Webhook (PHP)": {
+    "prefix": "paymos-webhook",
+    "body": [
+      "use Paymos\\\\Webhook\\\\WebhookVerifier;",
+      "use Paymos\\\\Exception\\\\SignatureMismatchException;",
+      "use Paymos\\\\Exception\\\\TimestampSkewException;",
+      "",
+      "// Canonical HTTP header: X-Webhook-Signature (exposed in PHP as HTTP_X_WEBHOOK_SIGNATURE).",
+      "\\$verifier  = new WebhookVerifier(getenv('${1:PAYMOS_WEBHOOK_SECRET}'), 300);",
+      "\\$signature = \\$_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] ?? '';",
+      "\\$rawBody   = file_get_contents('php://input');",
+      "",
+      "try {",
+      "    \\$event = \\$verifier->decodeVerifiedPayload(\\$signature, \\$rawBody);",
+      "} catch (SignatureMismatchException | TimestampSkewException \\$e) {",
+      "    http_response_code(401);",
+      "    exit;",
+      "}",
+      "",
+      "if (\\$event['event_type'] === 'invoice.paid' || \\$event['event_type'] === 'invoice.paid_over') {",
+      "    ${2:// Fulfil the order inside a DB transaction keyed by order/invoice ID.}",
+      "}"
+    ],
+    "description": "Verify a Paymos X-Webhook-Signature webhook with paymos/php-sdk"
+  },
+  "Paymos: Payment Channel & Deposit Feed (PHP)": {
+    "prefix": "paymos-channel",
+    "body": [
+      "\\$channel = \\$client->paymentChannels()->create(array(",
+      "    'project_id'  => '${1:prj_xxxxxxxxxxxx}',",
+      "    'external_id' => '${2:customer_42}',",
+      "));",
+      "",
+      "\\$feed = \\$client->paymentChannelDeposits()->readPage(array(",
+      "    'cursor' => \\$${3:savedCursor},",
+      "    'limit'  => ${4:100},",
+      "));",
+      "// Persist \\$feed['next_cursor'] after every poll."
+    ],
+    "description": "Create a static per-customer Payment Channel and poll its confirmed-deposit feed (requires Payment key pk_*)"
+  },
+  "Paymos: Create Withdrawal & Read Balances (PHP)": {
+    "prefix": "paymos-withdrawal",
+    "body": [
+      "// Withdrawals and balances require a Payout key (rk_test_* / rk_live_*).",
+      "\\$balances = \\$payoutClient->balances()->get();",
+      "\\$withdrawal = \\$payoutClient->withdrawals()->create(array(",
+      "    'destination_address' => '${1:T...destination...address}',",
+      "    'network'             => '${2:TRC20}',",
+      "    'currency'            => '${3:USDT}',",
+      "    'amount'              => '${4:50.00}',",
+      "    'external_order_id'   => '${5:payout_001}',",
+      "));"
+    ],
+    "description": "Read balances and create a Paymos withdrawal using a Payout key (rk_*)"
+  }
+}

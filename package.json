@@ -1,0 +1,156 @@
+{
+  "name": "paymos-vscode",
+  "displayName": "Paymos — Stablecoin Payments & MCP",
+  "description": "Official Paymos VS Code extension: 1-click Paymos Merchant MCP (OAuth 2.1 + optional local stdio), SDK snippets for 8 languages, and offline X-Webhook-Signature verification.",
+  "publisher": "paymos",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": {
+    "name": "Paymos Labs",
+    "email": "support@paymos.io"
+  },
+  "icon": "assets/icon.png",
+  "homepage": "https://paymos.io/docs/mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Paymos-labs/vscode-paymos"
+  },
+  "bugs": {
+    "url": "https://github.com/Paymos-labs/vscode-paymos/issues"
+  },
+  "categories": [
+    "Snippets",
+    "AI",
+    "Testing",
+    "Other"
+  ],
+  "keywords": [
+    "paymos",
+    "mcp",
+    "stablecoins",
+    "usdt",
+    "usdc",
+    "xaut",
+    "payments",
+    "webhooks"
+  ],
+  "galleryBanner": {
+    "color": "#0F172A",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "paymos.mcp",
+        "label": "Paymos Merchant MCP"
+      }
+    ],
+    "commands": [
+      {
+        "command": "paymos.verifyWebhookSignature",
+        "title": "Paymos: Verify Webhook Signature (X-Webhook-Signature)"
+      },
+      {
+        "command": "paymos.openDocs",
+        "title": "Paymos: Open Developer Documentation"
+      },
+      {
+        "command": "paymos.openSandbox",
+        "title": "Paymos: Open Merchant Dashboard & Sandbox"
+      },
+      {
+        "command": "paymos.copyMcpConfig",
+        "title": "Paymos: Copy MCP Client Configuration (.vscode/mcp.json)"
+      }
+    ],
+    "configuration": {
+      "title": "Paymos",
+      "properties": {
+        "paymos.mcp.remoteUrl": {
+          "type": "string",
+          "default": "https://app.paymos.io/connect/merchant-mcp",
+          "description": "Remote Paymos Merchant MCP Streamable HTTP endpoint (authenticated via OAuth 2.1)."
+        },
+        "paymos.mcp.enableLocalStdio": {
+          "type": "boolean",
+          "default": false,
+          "description": "Register an additional local stdio @paymos/mcp server alongside the remote OAuth 2.1 MCP server."
+        },
+        "paymos.mcp.localStdioMode": {
+          "type": "string",
+          "enum": [
+            "connect",
+            "sandbox"
+          ],
+          "enumDescriptions": [
+            "Zero-secret local OAuth 2.1 bridge (npx -y @paymos/mcp connect) with offline docs and webhook verification.",
+            "Local Sandbox stdio server (npx -y @paymos/mcp) authenticated via paymos.mcp.credentialsFile (PAYMOS_CREDENTIALS_FILE)."
+          ],
+          "default": "connect",
+          "description": "Launch mode used when paymos.mcp.enableLocalStdio is enabled."
+        },
+        "paymos.mcp.credentialsFile": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to a local Paymos Sandbox credentials JSON file passed via PAYMOS_CREDENTIALS_FILE when paymos.mcp.localStdioMode is \"sandbox\". Never store API secrets directly in VS Code settings."
+        }
+      }
+    },
+    "snippets": [
+      {
+        "language": "typescript",
+        "path": "./snippets/typescript.json"
+      },
+      {
+        "language": "javascript",
+        "path": "./snippets/typescript.json"
+      },
+      {
+        "language": "python",
+        "path": "./snippets/python.json"
+      },
+      {
+        "language": "php",
+        "path": "./snippets/php.json"
+      },
+      {
+        "language": "csharp",
+        "path": "./snippets/csharp.json"
+      },
+      {
+        "language": "go",
+        "path": "./snippets/go.json"
+      },
+      {
+        "language": "java",
+        "path": "./snippets/java.json"
+      },
+      {
+        "language": "ruby",
+        "path": "./snippets/ruby.json"
+      },
+      {
+        "language": "rust",
+        "path": "./snippets/rust.json"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "vscode:prepublish": "npm run build"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.101.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.4"
+  }
+}

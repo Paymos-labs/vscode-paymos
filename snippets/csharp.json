@@ -1,0 +1,78 @@
+{
+  "Paymos: Initialize Client (C#)": {
+    "prefix": "paymos-init",
+    "body": [
+      "using Paymos;",
+      "",
+      "// Use a Payment key (pk_test_* / pk_live_*) for invoices, refunds, and payment channels,",
+      "// or a Payout key (rk_test_* / rk_live_*) for withdrawals and balances.",
+      "using var paymos = new PaymosClient(",
+      "    Environment.GetEnvironmentVariable(\"${1:PAYMOS_API_KEY}\")!,",
+      "    Environment.GetEnvironmentVariable(\"${2:PAYMOS_API_SECRET}\")!);"
+    ],
+    "description": "Initialize the official Paymos .NET SDK client"
+  },
+  "Paymos: Create Invoice (C#)": {
+    "prefix": "paymos-invoice",
+    "body": [
+      "var invoice = await paymos.Invoices.CreateAsync(new CreateInvoiceRequest(",
+      "    ProjectId: \"${1:prj_xxxxxxxxxxxx}\",",
+      "    Amount: \"${2:49.95}\",",
+      "    Currency: \"${3:USD}\",",
+      "    ExternalOrderId: \"${4:order_123}\"));",
+      "",
+      "Console.WriteLine(invoice.PaymentUrl);"
+    ],
+    "description": "Create a hosted Paymos invoice with the Paymos .NET SDK (requires Payment key pk_*)"
+  },
+  "Paymos: Verify Webhook (C#)": {
+    "prefix": "paymos-webhook",
+    "body": [
+      "using System.Text.Json;",
+      "using Paymos;",
+      "",
+      "var verifier = new WebhookVerifier(",
+      "    Environment.GetEnvironmentVariable(\"${1:PAYMOS_WEBHOOK_SECRET}\")!);",
+      "var signatureHeader = Request.Headers[\"X-Webhook-Signature\"].ToString();",
+      "",
+      "// Pass the exact raw HTTP request bytes before JSON parsing.",
+      "var webhook = verifier.ConstructEvent<JsonElement>(signatureHeader, rawRequestBody);",
+      "",
+      "if (webhook.EventType is \"invoice.paid\" or \"invoice.paid_over\")",
+      "{",
+      "    ${2:// Fulfil the order inside a database transaction keyed by business ID.}",
+      "}"
+    ],
+    "description": "Verify a Paymos X-Webhook-Signature webhook with the Paymos .NET SDK"
+  },
+  "Paymos: Payment Channel & Deposit Feed (C#)": {
+    "prefix": "paymos-channel",
+    "body": [
+      "var channel = await paymos.PaymentChannels.CreateAsync(",
+      "    new CreatePaymentChannelRequest(ProjectId: \"${1:prj_xxxxxxxxxxxx}\", ExternalId: \"${2:customer_42}\"));",
+      "",
+      "var feed = await paymos.PaymentChannelDeposits.ReadAsync(",
+      "    new PaymentChannelDepositFeedOptions(Cursor: ${3:savedCursor}, Limit: ${4:100}));",
+      "foreach (var deposit in feed.Items)",
+      "{",
+      "    await ${5:CreditDepositAsync}(deposit);",
+      "}",
+      "await SaveCursorAsync(feed.NextCursor);"
+    ],
+    "description": "Create a static per-customer Payment Channel and poll its confirmed-deposit feed (requires Payment key pk_*)"
+  },
+  "Paymos: Create Withdrawal & Read Balances (C#)": {
+    "prefix": "paymos-withdrawal",
+    "body": [
+      "// Withdrawals and balances require a Payout key (rk_test_* / rk_live_*).",
+      "var balances = await payoutClient.Balances.GetAsync();",
+      "var withdrawal = await payoutClient.Withdrawals.CreateAsync(new CreateWithdrawalRequest(",
+      "    DestinationAddress: \"${1:T...destination...address}\",",
+      "    Network: \"${2:TRC20}\",",
+      "    Currency: \"${3:USDT}\",",
+      "    Amount: \"${4:50.00}\",",
+      "    ExternalOrderId: \"${5:payout_001}\"));"
+    ],
+    "description": "Read balances and create a Paymos withdrawal using a Payout key (rk_*)"
+  }
+}

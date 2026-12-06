@@ -1,0 +1,75 @@
+{
+  "Paymos: Initialize Client (Ruby)": {
+    "prefix": "paymos-init",
+    "body": [
+      "require \"paymos\"",
+      "",
+      "# Use a Payment key (pk_test_* / pk_live_*) for invoices, refunds, and payment channels,",
+      "# or a Payout key (rk_test_* / rk_live_*) for withdrawals and balances.",
+      "paymos = Paymos::Client.new(",
+      "  api_key: ENV.fetch(\"${1:PAYMOS_API_KEY}\"),",
+      "  api_secret: ENV.fetch(\"${2:PAYMOS_API_SECRET}\")",
+      ")"
+    ],
+    "description": "Initialize the official Paymos Ruby SDK client (gem install paymos)"
+  },
+  "Paymos: Create Invoice (Ruby)": {
+    "prefix": "paymos-invoice",
+    "body": [
+      "invoice = paymos.invoices.create(",
+      "  project_id: \"${1:prj_xxxxxxxxxxxx}\",",
+      "  amount: \"${2:49.95}\",",
+      "  currency: \"${3:USD}\",",
+      "  external_order_id: \"${4:order_123}\"",
+      ")",
+      "puts invoice.payment_url"
+    ],
+    "description": "Create a hosted Paymos invoice with the Paymos Ruby SDK (requires Payment key pk_*)"
+  },
+  "Paymos: Verify Webhook (Ruby)": {
+    "prefix": "paymos-webhook",
+    "body": [
+      "# Canonical HTTP header: X-Webhook-Signature (Rack env key: HTTP_X_WEBHOOK_SIGNATURE).",
+      "signature_header = request.env.fetch(\"HTTP_X_WEBHOOK_SIGNATURE\")",
+      "raw_body = request.body.read",
+      "",
+      "event = Paymos::WebhookVerifier.new(ENV.fetch(\"${1:PAYMOS_WEBHOOK_SECRET}\"))",
+      "  .construct_event(signature_header, raw_body)",
+      "",
+      "case event.event_type",
+      "when \"invoice.paid\", \"invoice.paid_over\"",
+      "  ${2:# Fulfil the order inside a database transaction keyed by order/invoice ID.}",
+      "end"
+    ],
+    "description": "Verify a Paymos X-Webhook-Signature webhook with the Paymos Ruby SDK"
+  },
+  "Paymos: Payment Channel & Deposit Feed (Ruby)": {
+    "prefix": "paymos-channel",
+    "body": [
+      "channel = paymos.payment_channels.create(",
+      "  project_id: \"${1:prj_xxxxxxxxxxxx}\",",
+      "  external_id: \"${2:customer_42}\"",
+      ")",
+      "",
+      "feed = paymos.payment_channel_deposits.read(cursor: ${3:saved_cursor}, limit: ${4:100})",
+      "feed.items.each { |deposit| ${5:credit_deposit}(deposit) }",
+      "save_cursor(feed.next_cursor)"
+    ],
+    "description": "Create a static per-customer Payment Channel and poll its confirmed-deposit feed (requires Payment key pk_*)"
+  },
+  "Paymos: Create Withdrawal & Read Balances (Ruby)": {
+    "prefix": "paymos-withdrawal",
+    "body": [
+      "# Withdrawals and balances require a Payout key (rk_test_* / rk_live_*).",
+      "balances = payout_client.balances.get",
+      "withdrawal = payout_client.withdrawals.create(",
+      "  destination_address: \"${1:T...destination...address}\",",
+      "  network: \"${2:TRC20}\",",
+      "  currency: \"${3:USDT}\",",
+      "  amount: \"${4:50.00}\",",
+      "  external_order_id: \"${5:payout_001}\"",
+      ")"
+    ],
+    "description": "Read balances and create a Paymos withdrawal using a Payout key (rk_*)"
+  }
+}

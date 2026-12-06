@@ -1,0 +1,78 @@
+{
+  "Paymos: Initialize Client (Java)": {
+    "prefix": "paymos-init",
+    "body": [
+      "import io.paymos.*;",
+      "",
+      "// Use a Payment key (pk_test_* / pk_live_*) for invoices, refunds, and payment channels,",
+      "// or a Payout key (rk_test_* / rk_live_*) for withdrawals and balances.",
+      "PaymosClient paymos = new PaymosClient(",
+      "    System.getenv(\"${1:PAYMOS_API_KEY}\"),",
+      "    System.getenv(\"${2:PAYMOS_API_SECRET}\"));"
+    ],
+    "description": "Initialize the official io.paymos:paymos-java SDK client"
+  },
+  "Paymos: Create Invoice (Java)": {
+    "prefix": "paymos-invoice",
+    "body": [
+      "Invoice invoice = paymos.invoices.create(",
+      "    CreateInvoiceRequest.builder()",
+      "        .projectId(\"${1:prj_xxxxxxxxxxxx}\")",
+      "        .amount(\"${2:49.95}\")",
+      "        .currency(\"${3:USD}\")",
+      "        .externalOrderId(\"${4:order_123}\")",
+      "        .build());",
+      "",
+      "System.out.println(invoice.paymentUrl());"
+    ],
+    "description": "Create a hosted Paymos invoice with the Paymos Java SDK (requires Payment key pk_*)"
+  },
+  "Paymos: Verify Webhook (Java)": {
+    "prefix": "paymos-webhook",
+    "body": [
+      "import com.fasterxml.jackson.databind.JsonNode;",
+      "import io.paymos.WebhookEvent;",
+      "import io.paymos.WebhookVerifier;",
+      "import java.time.Instant;",
+      "",
+      "WebhookVerifier verifier = new WebhookVerifier(System.getenv(\"${1:PAYMOS_WEBHOOK_SECRET}\"));",
+      "String signatureHeader = request.getHeader(\"X-Webhook-Signature\");",
+      "",
+      "// Pass the exact raw HTTP request bytes before JSON parsing.",
+      "WebhookEvent<JsonNode> event =",
+      "    verifier.constructEvent(signatureHeader, rawRequestBody, Instant.now());",
+      "${2:// Handle event.eventType() and event.data()}"
+    ],
+    "description": "Verify a Paymos X-Webhook-Signature webhook with the Paymos Java SDK"
+  },
+  "Paymos: Payment Channel & Deposit Feed (Java)": {
+    "prefix": "paymos-channel",
+    "body": [
+      "PaymentChannel channel = paymos.paymentChannels.create(",
+      "    new CreatePaymentChannelRequest(\"${1:prj_xxxxxxxxxxxx}\", \"${2:customer_42}\"));",
+      "",
+      "PaymentChannelDepositFeedPage feed = paymos.paymentChannelDeposits.read(",
+      "    PaymentChannelDepositFeedOptions.builder()",
+      "        .cursor(${3:savedCursor})",
+      "        .limit(${4:100})",
+      "        .build());",
+      "saveCursor(feed.nextCursor());"
+    ],
+    "description": "Create a static per-customer Payment Channel and poll its confirmed-deposit feed (requires Payment key pk_*)"
+  },
+  "Paymos: Create Withdrawal & Read Balances (Java)": {
+    "prefix": "paymos-withdrawal",
+    "body": [
+      "// Withdrawals and balances require a Payout key (rk_test_* / rk_live_*).",
+      "var balances = payoutClient.balances.get();",
+      "Withdrawal withdrawal = payoutClient.withdrawals.create(",
+      "    new CreateWithdrawalRequest(",
+      "        \"${1:T...destination...address}\",",
+      "        \"${2:TRC20}\",",
+      "        \"${3:USDT}\",",
+      "        \"${4:50.00}\",",
+      "        \"${5:payout_001}\"));"
+    ],
+    "description": "Read balances and create a Paymos withdrawal using a Payout key (rk_*)"
+  }
+}
