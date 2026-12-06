@@ -1,5 +1,7 @@
 # Paymos — Stablecoin Payments & MCP for VS Code
 
+> **Install from Visual Studio Marketplace:** [https://marketplace.visualstudio.com/items?itemName=paymos.paymos-vscode](https://marketplace.visualstudio.com/items?itemName=paymos.paymos-vscode)
+
 Official Visual Studio Code extension by **Paymos Labs** for integrating the [Paymos Merchant API](https://paymos.io/docs) in minutes:
 
 - **1-Click Native MCP Server Registration:** Automatically registers the remote **Paymos Merchant MCP** (`https://app.paymos.io/connect/merchant-mcp`, OAuth 2.1) via VS Code's native `mcpServerDefinitionProviders` API (`VS Code >= 1.101`) for GitHub Copilot Agent Mode and MCP-compatible assistants — with zero API secrets in `settings.json`.
