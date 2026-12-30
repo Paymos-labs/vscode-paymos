@@ -25,11 +25,71 @@ export interface PaymosMcpStdioDescriptor {
 
 export type PaymosMcpDescriptor = PaymosMcpHttpDescriptor | PaymosMcpStdioDescriptor;
 
+const CONTROL_CHAR_PATTERN = /[\x00-\x1f\x7f]/;
+
+function resolveTrustedRemoteUrl(rawUrl: unknown): string {
+  if (typeof rawUrl !== "string" || CONTROL_CHAR_PATTERN.test(rawUrl)) {
+    return DEFAULT_PAYMOS_MCP_REMOTE_URL;
+  }
+
+  const trimmed = rawUrl.trim();
+  if (trimmed.length === 0) {
+    return DEFAULT_PAYMOS_MCP_REMOTE_URL;
+  }
+
+  const schemeSeparator = trimmed.indexOf("://");
+  if (schemeSeparator === -1) {
+    return DEFAULT_PAYMOS_MCP_REMOTE_URL;
+  }
+
+  const afterScheme = trimmed.slice(schemeSeparator + 3);
+  const authorityEnd = afterScheme.search(/[/?#]/);
+  const rawAuthority = authorityEnd === -1 ? afterScheme : afterScheme.slice(0, authorityEnd);
+  if (rawAuthority.includes("@") || rawAuthority.includes("\\")) {
+    return DEFAULT_PAYMOS_MCP_REMOTE_URL;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return DEFAULT_PAYMOS_MCP_REMOTE_URL;
+  }
+
+  if (parsed.username !== "" || parsed.password !== "") {
+    return DEFAULT_PAYMOS_MCP_REMOTE_URL;
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  const isPaymosHost =
+    hostname === "paymos.io" ||
+    (hostname.endsWith(".paymos.io") &&
+      hostname.length > ".paymos.io".length &&
+      !hostname.startsWith(".") &&
+      !hostname.includes(".."));
+  const isLoopbackHost =
+    hostname === "127.0.0.1" ||
+    hostname === "localhost" ||
+    hostname === "[::1]";
+
+  if (parsed.protocol === "https:" && (isPaymosHost || isLoopbackHost)) {
+    return parsed.toString();
+  }
+
+  if (parsed.protocol === "http:" && isLoopbackHost) {
+    return parsed.toString();
+  }
+
+  return DEFAULT_PAYMOS_MCP_REMOTE_URL;
+}
+
 /**
  * Builds the ordered list of Paymos MCP server descriptors for VS Code's native
  * `mcpServerDefinitionProviders` API.
  *
- * - Always registers the remote OAuth 2.1 Streamable HTTP server (`Paymos Merchant MCP`).
+ * - Always registers the remote OAuth 2.1 Streamable HTTP server (`Paymos Merchant MCP`),
+ *   validating `remoteUrl` to trusted `https://[*.]paymos.io` or explicit loopback dev URLs
+ *   with no userinfo or control characters (falling back to `DEFAULT_PAYMOS_MCP_REMOTE_URL`).
  * - When `enableLocalStdio` is true:
  *   - `connect` mode (default): zero-secret `@paymos/mcp connect` stdio bridge.
  *   - `sandbox` mode: `@paymos/mcp` with `PAYMOS_CREDENTIALS_FILE` ONLY when
@@ -40,8 +100,7 @@ export function buildPaymosMcpDefinitions(
   config: PaymosMcpConfig = {},
   platform: NodeJS.Platform = process.platform,
 ): PaymosMcpDescriptor[] {
-  const trimmedUrl = typeof config.remoteUrl === "string" ? config.remoteUrl.trim() : "";
-  const remoteUrl = trimmedUrl.length > 0 ? trimmedUrl : DEFAULT_PAYMOS_MCP_REMOTE_URL;
+  const remoteUrl = resolveTrustedRemoteUrl(config.remoteUrl);
 
   const descriptors: PaymosMcpDescriptor[] = [
     {

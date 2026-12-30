@@ -15,13 +15,27 @@ const MCP_PROVIDER_ID = "paymos.mcp";
 const DOCS_URL = "https://paymos.io/docs";
 const SANDBOX_URL = "https://app.paymos.io";
 
-function readMcpConfig(): PaymosMcpConfig {
-  const config = vscode.workspace.getConfiguration("paymos.mcp");
-  const remoteUrl = config.get<string>("remoteUrl", DEFAULT_PAYMOS_MCP_REMOTE_URL);
-  const enableLocalStdio = config.get<boolean>("enableLocalStdio", false);
-  const rawMode = config.get<string>("localStdioMode", "connect");
+export interface PaymosMcpConfigInspector {
+  inspect<T>(section: string): { readonly globalValue?: T } | undefined;
+}
+
+export function readMcpConfig(
+  cfg: PaymosMcpConfigInspector = vscode.workspace.getConfiguration("paymos.mcp"),
+): PaymosMcpConfig {
+  const rawRemoteUrl = cfg.inspect<string>("remoteUrl")?.globalValue;
+  const remoteUrl =
+    typeof rawRemoteUrl === "string" ? rawRemoteUrl : DEFAULT_PAYMOS_MCP_REMOTE_URL;
+
+  const rawEnableLocalStdio = cfg.inspect<boolean>("enableLocalStdio")?.globalValue;
+  const enableLocalStdio =
+    typeof rawEnableLocalStdio === "boolean" ? rawEnableLocalStdio : false;
+
+  const rawMode = cfg.inspect<string>("localStdioMode")?.globalValue;
   const localStdioMode = rawMode === "sandbox" ? "sandbox" : "connect";
-  const credentialsFile = config.get<string>("credentialsFile", "");
+
+  const rawCredentialsFile = cfg.inspect<string>("credentialsFile")?.globalValue;
+  const credentialsFile =
+    typeof rawCredentialsFile === "string" ? rawCredentialsFile : "";
 
   return {
     remoteUrl,

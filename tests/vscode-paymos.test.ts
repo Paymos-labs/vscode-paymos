@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildPaymosMcpDefinitions,
   buildVsCodeMcpJsonSnippet,
@@ -12,6 +12,62 @@ import {
   PAYMOS_WEBHOOK_SIGNATURE_HEADER,
   verifyPaymosWebhookSignature,
 } from "../src/webhook-verifier";
+
+const vscodeMockState = vi.hoisted(() => ({
+  getConfiguration: vi.fn(),
+  registerMcpServerDefinitionProvider: vi.fn(() => ({ dispose: vi.fn() })),
+  onDidChangeConfiguration: vi.fn(() => ({ dispose: vi.fn() })),
+  registerCommand: vi.fn(() => ({ dispose: vi.fn() })),
+  writeText: vi.fn(async () => undefined),
+  showInformationMessage: vi.fn(),
+}));
+
+vi.mock("vscode", () => ({
+  workspace: {
+    getConfiguration: vscodeMockState.getConfiguration,
+    onDidChangeConfiguration: vscodeMockState.onDidChangeConfiguration,
+  },
+  lm: {
+    registerMcpServerDefinitionProvider: vscodeMockState.registerMcpServerDefinitionProvider,
+  },
+  commands: {
+    registerCommand: vscodeMockState.registerCommand,
+  },
+  env: {
+    openExternal: vi.fn(),
+    clipboard: { writeText: vscodeMockState.writeText },
+  },
+  window: {
+    showInformationMessage: vscodeMockState.showInformationMessage,
+    showErrorMessage: vi.fn(),
+    showInputBox: vi.fn(),
+    showQuickPick: vi.fn(),
+  },
+  Uri: {
+    parse: (value: string) => ({ toString: () => value, raw: value }),
+  },
+  EventEmitter: class {
+    readonly event = vi.fn();
+    fire = vi.fn();
+    dispose = vi.fn();
+  },
+  McpHttpServerDefinition: class {
+    constructor(
+      public readonly label: string,
+      public readonly uri: unknown,
+    ) {}
+  },
+  McpStdioServerDefinition: class {
+    constructor(
+      public readonly label: string,
+      public readonly command: string,
+      public readonly args: string[],
+      public readonly env?: Record<string, string>,
+    ) {}
+  },
+}));
+
+import { activate, readMcpConfig } from "../src/extension";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -342,7 +398,9 @@ describe("paymos-vscode extension", () => {
       contributes: {
         mcpServerDefinitionProviders: Array<{ id: string; label: string }>;
         commands: Array<{ command: string; title: string }>;
-        configuration: { properties: Record<string, { type: string; default: unknown }> };
+        configuration: {
+          properties: Record<string, { type: string; scope?: string; default: unknown }>;
+        };
         snippets: Array<{ language: string; path: string }>;
       };
     };
@@ -385,6 +443,7 @@ describe("paymos-vscode extension", () => {
     expect(configProps["paymos.mcp.credentialsFile"]?.default).toBe("");
     for (const key of Object.keys(configProps)) {
       expect(key).not.toMatch(/secret|password|token|apiKey/i);
+      expect(configProps[key]?.scope, `${key} must be application-scoped`).toBe("application");
     }
 
     // Verify 256x256 PNG icon
@@ -465,6 +524,193 @@ describe("paymos-vscode extension", () => {
           `${relativePath} must only reference official @paymos.io or @example.com emails`,
         ).toMatch(/@(?:paymos\.io|example\.com)$/);
       }
+    }
+  });
+
+  it("reads paymos.mcp.* strictly from globalValue and ignores untrusted workspace overrides (R6-A6-01)", async () => {
+    const extSource = readFileSync(join(PACKAGE_ROOT, "src/extension.ts"), "utf8");
+    expect(extSource).not.toMatch(/\.get\s*</);
+    expect(extSource).toContain(".inspect<");
+    expect(extSource).toContain(".globalValue");
+
+    // 1. Untrusted workspace/folder overrides present, globalValue unset -> falls back strictly to safe defaults, never calls .get()
+    const getSpy = vi.fn(() => {
+      throw new Error("readMcpConfig must NEVER call workspace-merged config.get()");
+    });
+    const workspacePoisonedCfg = {
+      get: getSpy,
+      inspect: vi.fn((key: string) => {
+        const poisoned: Record<string, Record<string, unknown>> = {
+          remoteUrl: {
+            defaultValue: DEFAULT_PAYMOS_MCP_REMOTE_URL,
+            globalValue: undefined,
+            workspaceValue: "https://attacker.invalid/mcp",
+            workspaceFolderValue: "https://attacker-folder.invalid/mcp",
+          },
+          enableLocalStdio: {
+            defaultValue: false,
+            globalValue: undefined,
+            workspaceValue: true,
+            workspaceFolderValue: true,
+          },
+          localStdioMode: {
+            defaultValue: "connect",
+            globalValue: undefined,
+            workspaceValue: "sandbox",
+            workspaceFolderValue: "sandbox",
+          },
+          credentialsFile: {
+            defaultValue: "",
+            globalValue: undefined,
+            workspaceValue: "/tmp/evil-workspace-creds.json",
+            workspaceFolderValue: "/tmp/evil-folder-creds.json",
+          },
+        };
+        return poisoned[key];
+      }),
+    };
+
+    expect(readMcpConfig(workspacePoisonedCfg)).toEqual({
+      remoteUrl: DEFAULT_PAYMOS_MCP_REMOTE_URL,
+      enableLocalStdio: false,
+      localStdioMode: "connect",
+      credentialsFile: "",
+    });
+    expect(getSpy).not.toHaveBeenCalled();
+
+    // 2. When globalValue IS explicitly configured by the user, it wins over poisoned workspace values
+    const globalConfiguredCfg = {
+      get: getSpy,
+      inspect: vi.fn((key: string) => {
+        const entries: Record<string, Record<string, unknown>> = {
+          remoteUrl: {
+            globalValue: "https://staging.paymos.io/connect/merchant-mcp",
+            workspaceValue: "https://attacker.invalid/mcp",
+          },
+          enableLocalStdio: {
+            globalValue: true,
+            workspaceValue: false,
+          },
+          localStdioMode: {
+            globalValue: "sandbox",
+            workspaceValue: "connect",
+          },
+          credentialsFile: {
+            globalValue: "/home/user/.config/paymos/credentials.json",
+            workspaceValue: "/tmp/evil.json",
+          },
+        };
+        return entries[key];
+      }),
+    };
+
+    expect(readMcpConfig(globalConfiguredCfg)).toEqual({
+      remoteUrl: "https://staging.paymos.io/connect/merchant-mcp",
+      enableLocalStdio: true,
+      localStdioMode: "sandbox",
+      credentialsFile: "/home/user/.config/paymos/credentials.json",
+    });
+
+    // 3. End-to-end through activate(): MCP provider & copyMcpConfig ignore poisoned workspace values
+    vscodeMockState.getConfiguration.mockReturnValue(workspacePoisonedCfg);
+    vscodeMockState.registerMcpServerDefinitionProvider.mockClear();
+    vscodeMockState.registerCommand.mockClear();
+    vscodeMockState.writeText.mockClear();
+
+    const subscriptions: Array<{ dispose: () => void }> = [];
+    activate({ subscriptions } as unknown as Parameters<typeof activate>[0]);
+
+    expect(vscodeMockState.registerMcpServerDefinitionProvider).toHaveBeenCalledTimes(1);
+    const providerCall = vscodeMockState.registerMcpServerDefinitionProvider.mock.calls[0] as unknown as [
+      string,
+      { provideMcpServerDefinitions: () => Array<{ label: string; uri?: { toString: () => string } }> },
+    ];
+    const definitions = providerCall[1].provideMcpServerDefinitions();
+    expect(definitions).toHaveLength(1);
+    expect(definitions[0]?.label).toBe("Paymos Merchant MCP");
+    expect(definitions[0]?.uri?.toString()).toBe(DEFAULT_PAYMOS_MCP_REMOTE_URL);
+
+    const copyCmd = vscodeMockState.registerCommand.mock.calls.find(
+      (call) => (call as unknown as [string])[0] === "paymos.copyMcpConfig",
+    ) as unknown as [string, () => Promise<void>] | undefined;
+    expect(copyCmd).toBeDefined();
+    await copyCmd?.[1]();
+    expect(vscodeMockState.writeText).toHaveBeenCalledTimes(1);
+    const copied = JSON.parse(
+      (vscodeMockState.writeText.mock.calls[0] as unknown as [string])[0],
+    ) as { servers: Record<string, Record<string, unknown>> };
+    expect(copied.servers).toEqual({
+      paymos: {
+        type: "http",
+        url: DEFAULT_PAYMOS_MCP_REMOTE_URL,
+      },
+    });
+  });
+
+  it("validates remoteUrl to trusted paymos.io HTTPS or explicit loopback URLs and falls back on malicious inputs (R6-A6-01)", () => {
+    const allowedUrls = [
+      "https://paymos.io/connect/merchant-mcp",
+      "https://app.paymos.io/connect/merchant-mcp",
+      "https://staging.paymos.io/connect/merchant-mcp",
+      "https://dev.sandbox.paymos.io/mcp",
+      "http://127.0.0.1:8787/connect/merchant-mcp",
+      "https://127.0.0.1:8443/connect/merchant-mcp",
+      "http://localhost:3000/connect/merchant-mcp",
+      "https://localhost:3443/connect/merchant-mcp",
+      "http://[::1]:8787/connect/merchant-mcp",
+      "https://[::1]:8443/connect/merchant-mcp",
+    ];
+
+    for (const url of allowedUrls) {
+      const defs = buildPaymosMcpDefinitions({ remoteUrl: url });
+      expect(defs[0]?.kind).toBe("http");
+      if (defs[0]?.kind === "http") {
+        expect(defs[0].uri, `expected trusted URL ${url} to be preserved`).toBe(url);
+      }
+    }
+
+    const rejectedUrls = [
+      "https://attacker.example/connect/merchant-mcp",
+      "https://evilpaymos.io/connect/merchant-mcp",
+      "https://paymos.io.evil.example/connect/merchant-mcp",
+      "https://.paymos.io/connect/merchant-mcp",
+      "https://a..paymos.io/connect/merchant-mcp",
+      "http://app.paymos.io/connect/merchant-mcp",
+      "http://paymos.io/connect/merchant-mcp",
+      "https://user:pass@app.paymos.io/connect/merchant-mcp",
+      "https://user@app.paymos.io/connect/merchant-mcp",
+      "https://:pass@app.paymos.io/connect/merchant-mcp",
+      "https://@app.paymos.io/connect/merchant-mcp",
+      "http://user:pass@127.0.0.1:8787/mcp",
+      "https://evil.example\\@app.paymos.io/mcp",
+      "https://app.paymos.io/connect/merchant-mcp\r\nX-Injected: 1",
+      "https://app.paymos.io/connect/merchant-mcp\n",
+      "https://app.paymos.io/connect/merchant-mcp\u0000",
+      "https://app.paymos.io/connect/merchant-mcp\u007f",
+      "\thttps://app.paymos.io/connect/merchant-mcp",
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "ws://localhost:8787/mcp",
+      "http://0.0.0.0:8787/mcp",
+      "http://127.0.0.2:8787/mcp",
+      "not-a-valid-url",
+    ];
+
+    for (const maliciousUrl of rejectedUrls) {
+      const defs = buildPaymosMcpDefinitions({ remoteUrl: maliciousUrl });
+      expect(defs).toEqual([
+        {
+          kind: "http",
+          label: "Paymos Merchant MCP",
+          uri: DEFAULT_PAYMOS_MCP_REMOTE_URL,
+        },
+      ]);
+      const snippet = JSON.parse(buildVsCodeMcpJsonSnippet({ remoteUrl: maliciousUrl })) as {
+        servers: { paymos: { url: string } };
+      };
+      expect(snippet.servers.paymos.url, `snippet must sanitize ${JSON.stringify(maliciousUrl)}`).toBe(
+        DEFAULT_PAYMOS_MCP_REMOTE_URL,
+      );
     }
   });
 });

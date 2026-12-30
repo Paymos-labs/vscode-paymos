@@ -3,7 +3,7 @@
   "displayName": "Paymos — Stablecoin Payments & MCP",
   "description": "Official Paymos VS Code extension: 1-click Paymos Merchant MCP (OAuth 2.1 + optional local stdio), SDK snippets for 8 languages, and offline X-Webhook-Signature verification.",
   "publisher": "paymos",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "MIT",
   "author": {
     "name": "Paymos Labs",
@@ -73,16 +73,19 @@
       "properties": {
         "paymos.mcp.remoteUrl": {
           "type": "string",
+          "scope": "application",
           "default": "https://app.paymos.io/connect/merchant-mcp",
           "description": "Remote Paymos Merchant MCP Streamable HTTP endpoint (authenticated via OAuth 2.1)."
         },
         "paymos.mcp.enableLocalStdio": {
           "type": "boolean",
+          "scope": "application",
           "default": false,
           "description": "Register an additional local stdio @paymos/mcp server alongside the remote OAuth 2.1 MCP server."
         },
         "paymos.mcp.localStdioMode": {
           "type": "string",
+          "scope": "application",
           "enum": [
             "connect",
             "sandbox"
@@ -96,6 +99,7 @@
         },
         "paymos.mcp.credentialsFile": {
           "type": "string",
+          "scope": "application",
           "default": "",
           "description": "Absolute path to a local Paymos Sandbox credentials JSON file passed via PAYMOS_CREDENTIALS_FILE when paymos.mcp.localStdioMode is \"sandbox\". Never store API secrets directly in VS Code settings."
         }

@@ -1,6 +1,6 @@
-# Paymos — Stablecoin Payments & MCP for VS Code
+# Paymos — Stablecoin Payments & MCP
 
-> **Install from Visual Studio Marketplace:** [https://marketplace.visualstudio.com/items?itemName=paymos.paymos-vscode](https://marketplace.visualstudio.com/items?itemName=paymos.paymos-vscode)
+> **Install from Visual Studio Marketplace:** [https://marketplace.visualstudio.com/items?itemName=paymos.paymos-vscode](https://marketplace.visualstudio.com/items?itemName=paymos.paymos-vscode) for VS Code
 
 Official Visual Studio Code extension by **Paymos Labs** for integrating the [Paymos Merchant API](https://paymos.io/docs) in minutes:
 
