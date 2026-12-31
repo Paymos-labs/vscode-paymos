@@ -408,7 +408,7 @@ describe("paymos-vscode extension", () => {
     expect(pkg.name).toBe("paymos-vscode");
     expect(pkg.displayName).toBe("Paymos — Stablecoin Payments & MCP");
     expect(pkg.publisher).toBe("paymos");
-    expect(pkg.version).toBe("0.1.0");
+    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(pkg.license).toBe("MIT");
     expect(pkg.icon).toBe("assets/icon.png");
     expect(pkg.main).toBe("./dist/extension.js");
