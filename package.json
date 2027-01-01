@@ -3,7 +3,7 @@
   "displayName": "Paymos — Stablecoin Payments & MCP",
   "description": "Official Paymos VS Code extension: 1-click Paymos Merchant MCP (OAuth 2.1 + optional local stdio), SDK snippets for 8 languages, and offline X-Webhook-Signature verification.",
   "publisher": "paymos",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "MIT",
   "author": {
     "name": "Paymos Labs",
